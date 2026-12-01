@@ -1,0 +1,6 @@
+outs:
+- md5: 72cf5bd64eff717c6fd3611288df40dd.dir
+  size: 91825303
+  nfiles: 11
+  hash: md5
+  path: matcher_ft

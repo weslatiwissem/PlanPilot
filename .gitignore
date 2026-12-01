@@ -37,7 +37,9 @@ agent2_ops/audit_log.jsonl
 
 .chroma/
 .cache/
-reports/
+reports/*
+!reports/m4_results.json
+!reports/m4_threshold_calibration.json
 
 
 models/*

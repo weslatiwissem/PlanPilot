@@ -42,7 +42,7 @@
 #  reason in `changelog`.
 # =============================================================================
 
-version: 2
+version: 3
 label_set_id: areas-v2       # stamped on every generated and labelled row, and
                              # logged to MLflow, so a dataset can always be
                              # traced to the exact definitions that made it.
@@ -174,8 +174,16 @@ areas:
       - "python, django, rest api, postgresql, sqlalchemy, authentication, background jobs"
       - "java, spring boot, jpa, hibernate, microservices, sql, message queues"
       - "node.js, express, typescript, mongodb, api endpoints, sessions, caching"
+    # Scoring only - NEVER used in training (train_matcher.py --skills probe/both).
+    # Training sees 12 strings in all, each about 130 times, so scoring against those same 12 cannot
+    # tell "understands skill text" apart from "memorised 12 strings". These are the production
+    # question: matcher.py builds the member side from the database, never from this file.
+    probe_skill_texts:
+      - "ruby on rails, activerecord, sidekiq, postgres, server side logic"   # a stack absent from training
+      - "Alice: backend, python, api, database, authentication, server"       # real profile (team.json)
+      - "springboot, jpa"                                                     # sparse, as a user types it
     aliases: [backend, server, api, database, sql, python, django, java, spring boot,
-              node.js, php, laravel, .net, go, postgresql, mysql, mongodb, redis,
+              node.js, php, laravel, .net, postgresql, mysql, mongodb, redis,
               authentication, microservices, graphql]
 
   # --------------------------------------------------------------- frontend ---
@@ -220,6 +228,10 @@ areas:
       - "react, javascript, css, html, responsive layout, ui components, forms"
       - "vue, typescript, tailwind, state management, routing, accessibility"
       - "flutter, dart, mobile ui, navigation, animations, screen layout"
+    probe_skill_texts:
+      - "svelte, sveltekit, web components, styling, browser rendering"       # a stack absent from training
+      - "Bob: frontend, react, ui, design, mobile, interface"                 # real profile (team.json)
+      - "css, figma"                                                          # sparse
     aliases: [frontend, ui, ux, web, react, vue, angular, javascript, typescript,
               html, css, tailwind, bootstrap, mobile, flutter, react native,
               android, ios, design, accessibility]
@@ -264,7 +276,11 @@ areas:
       - "unit testing, pytest, test automation, regression testing, coverage"
       - "selenium, cypress, end to end tests, playwright, bug reproduction"
       - "junit, integration testing, mocking, test data, quality assurance"
-    aliases: [qa, testing, test automation, unit tests, integration tests, e2e,
+    probe_skill_texts:
+      - "robot framework, contract testing, test harness, defect triage"      # absent from training
+      - "Chloe: testing, qa, devops, deployment, documentation, ci"           # real profile (team.json)
+      - "cypress"                                                             # sparse, one word
+    aliases: [qa, test, tests, testing, test automation, unit tests, integration tests, e2e,
               pytest, junit, selenium, cypress, playwright, jest, load testing,
               regression, bug triage]
 
@@ -309,6 +325,10 @@ areas:
       - "docker, kubernetes, ci/cd, github actions, deployment, release pipelines"
       - "aws, terraform, infrastructure as code, networking, load balancing"
       - "monitoring, prometheus, grafana, logging, alerting, backups, on-call"
+    probe_skill_texts:
+      - "ansible, nomad, vault, service mesh, release engineering"            # absent from training
+      - "Dan: devops, kubernetes, pipelines, cloud, monitoring"               # profile-shaped
+      - "terraform, aws"                                                      # sparse
     aliases: [devops, ops, sre, infrastructure, deployment, ci/cd, pipeline,
               docker, kubernetes, terraform, jenkins, github actions, aws, azure,
               gcp, cloud, nginx, linux, monitoring, grafana, logging]
@@ -427,3 +447,16 @@ changelog:
       plugins, dev-tool products, unparseable titles); (4) trimmed the aliases
       from 151 to about 20 per area - they are a fallback, not a lookup table,
       so completeness was never required.
+  - version: 3
+    date: 2026-12-01
+    note: >
+      Added `probe_skill_texts` to every area: skill strings used ONLY for scoring, never for training,
+      so the open vocabulary can be measured instead of assumed (train_matcher.py --skills probe/both).
+      Three kinds each - a technology stack absent from training, a real team.json profile in the exact
+      shape matcher._profile() builds, and a sparse one or two words. Two alias bug fixes found by
+      reading the keyword baseline's confusion matrix: removed "go" from backend (it matches ordinary
+      English as a whole word, which made that baseline answer backend for almost everything) and added
+      "test"/"tests" to qa (only "testing" was listed, so stories saying "test" never matched).
+      label_set_id stays areas-v2 on purpose: the labels, the generation prompts and the training skill
+      texts are unchanged, so the dataset generated under v2 is still valid - only the scoring options
+      and the keyword baseline change.
