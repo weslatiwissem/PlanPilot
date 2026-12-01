@@ -71,8 +71,19 @@ def _card_text(t: Ticket, description: str) -> str:
     )
 
 
-def _log_review(tickets: List[Ticket], review, who: str, version: str) -> None:
-    """Audit every change the lead made to the AI's proposal (the feedback M4 can be retrained on)."""
+def _log_review(tickets: List[Ticket], review, who: str, version: str,
+                stories: Optional[List[Dict]] = None, members: Optional[List[Member]] = None,
+                project_id: str = "") -> None:
+    """Audit every change the lead made to the AI's proposal, and store it as feedback for M4.
+
+    Two stores, two jobs:
+      * audit_log.jsonl  append-only trail: what we changed, who approved it, when (not queryable)
+      * feedback.py      one queryable row per ticket with the story text, the candidate members,
+                         M4's proposal and the lead's final choice -> the dataset M4 is retrained from
+
+    stories / members are optional: without them only the audit log is written, so older callers and the
+    tests keep working unchanged.
+    """
     for t in tickets:
         if t.proposed_sprint is not None and t.sprint != t.proposed_sprint:
             audit("override_sprint", who, t.key, version, title=t.title, proposed=t.proposed_sprint, final=t.sprint)
@@ -80,6 +91,14 @@ def _log_review(tickets: List[Ticket], review, who: str, version: str) -> None:
             audit("override_assignee", who, t.key, version, title=t.title,
                   proposed=t.proposed_assignee, final=t.assignee)
     audit("review_summary", who, "plan", version, **review.model_dump())
+
+    if stories is not None and members is not None:
+        # Imported here, not at the top: the planning flow must keep working even if the feedback
+        # database is missing or unwritable. save_review() never raises; it returns 0 and logs.
+        from agent2_ops import feedback
+
+        saved = feedback.save_review(tickets, stories, members, project_id, who, version)
+        log.info("feedback: stored %d review decision(s) in %s", saved, feedback.db_path())
 
 
 def write_to_trello(
@@ -242,7 +261,8 @@ def plan_sprints(state: PlanState) -> PlanState:
         # 4) approval gate
         if state.get("approved") is True:
             review = review_stats(tickets)
-            _log_review(tickets, review, state.get("approved_by", "unknown"), version)
+            _log_review(tickets, review, state.get("approved_by", "unknown"), version,
+                        stories=stories, members=members, project_id=project_id)
             ops = write_to_trello(
                 tickets,
                 {s["title"]: s["description"] for s in stories},

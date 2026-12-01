@@ -47,3 +47,4 @@ models/*
 planpilot.db
 frontend/node_modules/
 frontend/dist/
+planpilot_feedback.db
