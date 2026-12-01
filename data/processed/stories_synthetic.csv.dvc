@@ -1,0 +1,5 @@
+outs:
+- md5: d8644036a7943fc788ef82550bd675cd
+  size: 140816
+  hash: md5
+  path: stories_synthetic.csv
