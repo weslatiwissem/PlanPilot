@@ -1,0 +1,429 @@
+# =============================================================================
+#  PlanPilot / Agent 2 / M4 skill matcher - skill areas
+#  version 2
+# =============================================================================
+#
+#  WHAT THIS FILE IS
+#  The single definition of the skill areas M4 works with. One file, four
+#  consumers - edit here and nowhere else:
+#
+#    1. GENERATION  agent2_ops/data/generate_stories.py
+#                   `generation` + `domains` + each area's `generation` block
+#                   build the prompt that writes the TRAINING stories.
+#
+#    2. LABELLING   agent2_ops/data/label_stories.py
+#                   `description`, `includes`, `excludes`, `examples`,
+#                   `labelling_rules` and `tie_breakers` build the prompt that
+#                   labels the REAL issue corpus. That corpus is no longer the
+#                   training set - it is the second, out-of-domain TEST set.
+#
+#    3. TRAINING    agent2_ops/train_matcher.py
+#                   `skill_texts` are the POSITIVE side of each training pair:
+#                   (story text, one skill_text of its area) -> pull together.
+#                   Skill texts of the other areas act as negatives.
+#
+#    4. MATCHING    (optional) mapping a teammate's own words to an area via
+#                   `aliases`. The fine-tuned model is a text-to-text
+#                   comparator, so a skill nobody listed - "quarkus", say -
+#                   still matches. The aliases are a readability aid and a
+#                   fallback, NOT a lookup table the matcher depends on. That
+#                   is why the list is short: it does not need to be complete.
+#
+#  WHY THREE skill_texts PER AREA, NOT ONE
+#  If every backend story trains against one identical string, the model maps
+#  all backend work onto a single point - "representation collapse". The value
+#  of a bi-encoder is that "spring boot" and "django" stay distinguishable
+#  inside one area. Three strings in three different stacks teach a
+#  NEIGHBOURHOOD instead of a point. Do not make them paraphrases.
+#
+#  CHANGING IT SAFELY
+#  Adding or renaming an area invalidates existing data: regenerate (B2) and
+#  retrain (B5). Adding a skill_text, an alias or a domain is safe. Record the
+#  reason in `changelog`.
+# =============================================================================
+
+version: 2
+label_set_id: areas-v2       # stamped on every generated and labelled row, and
+                             # logged to MLflow, so a dataset can always be
+                             # traced to the exact definitions that made it.
+
+# -----------------------------------------------------------------------------
+# Rules for labelling the REAL issue corpus (the out-of-domain test set).
+# Written as instructions to the labeller: they go into the prompt verbatim.
+# -----------------------------------------------------------------------------
+labelling_rules:
+  - "Choose the area of the person who would DO the work, not the area the user
+     sees. A login page bug caused by the session API is backend."
+  - "Judge the work described, not the words used. 'Test' in a title does not
+     make it qa if the task is to build the feature itself."
+  - "Pick exactly one area. If two apply, pick the one that would take most of
+     the effort."
+  - "Answer 'unclear' rather than guessing. A dropped row costs a little data;
+     a wrong row poisons the training set."
+  - "Answer 'unclear' whenever ANY of these is true: the text is under about
+     six words and names no concrete thing to change; you cannot tell what part
+     of the product it touches; it is garbled, truncated mid-sentence, or not
+     written in English; it is a question, a discussion or a release note
+     rather than a piece of work. Being unsure IS the trigger - do not reason
+     your way to a label you would not defend."
+  - "Ignore the project name and the issue key. Judge only the title and the
+     description."
+
+unclear_label: unclear
+
+# -----------------------------------------------------------------------------
+# Rules for GENERATING the training stories (Option A).
+# These apply to every area; the per-area `generation` blocks add the specifics.
+# -----------------------------------------------------------------------------
+generation:
+  # The output must look like what Agent 1 actually produces, because that is
+  # what the matcher will see in production. See agent1_scoping/prompts.py.
+  style:
+    - "Write as a product user story or a concrete piece of work, the way a
+       team lead would put it on a sprint board."
+    - "Title: 4 to 9 words. No ticket prefixes, no issue keys, no project names."
+    - "Description: one or two plain sentences saying what should be true when
+       the work is done (acceptance intent). No bullet lists, no code."
+    - "Plain professional English. A junior developer should understand it
+       without extra context."
+  # These rules exist to stop the model handing the classifier a free answer.
+  anti_leakage:
+    - "NEVER use the words 'backend', 'frontend', 'front-end', 'back-end',
+       'devops', 'dev ops', 'infrastructure', 'QA' or 'quality assurance' in a
+       title or description. Describe the work, not its category."
+    - "Do not start more than one story in a batch with the same two words.
+       Vary the openings: 'Users can ...', 'Add ...', 'Show ...', 'Prevent ...',
+       'The system should ...', 'Fix ...', 'Allow ...', 'Record ...'."
+    - "Do not name the project domain in every story; two thirds should read as
+       if they could belong to any product."
+  variety:
+    - "Every story in a batch must be about a different capability. Near
+       duplicates are rejected."
+    - "Mix new features, changes to existing behaviour and defects, in roughly
+       3:1:1 proportion."
+    - "Vary the size: some stories are a single screen or endpoint, some are a
+       whole capability."
+
+# Product domains the stories are set in. One (area, domain) pair per request,
+# so the data is spread instead of all sounding like the same app.
+domains:
+  - an online store selling physical goods
+  - a restaurant table booking service
+  - a team chat and file sharing tool
+  - a university course platform for students and teachers
+  - a hospital appointment and patient record system
+  - a personal finance and budgeting app
+  - a food delivery service with live order tracking
+  - an internal HR tool for leave and expenses
+  - a property rental marketplace
+  - a fitness tracking app with workout plans
+  - a customer support ticketing system
+  - a warehouse stock and inventory system
+  - a video streaming service with subscriptions
+  - a ride hailing app for drivers and passengers
+  - a event ticketing and seat selection site
+  - a blogging and newsletter publishing platform
+  - a school bus and route tracking system
+  - a freelance marketplace matching clients and workers
+  - a smart home device dashboard
+  - a travel booking site for flights and hotels
+
+# -----------------------------------------------------------------------------
+# The areas
+# -----------------------------------------------------------------------------
+areas:
+
+  # ---------------------------------------------------------------- backend ---
+  backend:
+    display_name: Backend
+    description: >
+      Server-side work: APIs, business logic, data models, databases, queues,
+      authentication and authorisation, background jobs, integrations with
+      third-party services, and the performance of any of these.
+    includes:
+      - REST / GraphQL endpoints, request handling, serialisation
+      - database schema, migrations, queries, indexes, transactions
+      - authentication, authorisation, sessions, tokens, permissions, roles
+      - business rules, validation, calculations, workflow and state machines
+      - background jobs, schedulers, queues, message brokers, email sending
+      - caching, concurrency, locking, server-side performance
+      - server-side integration with an external API or payment provider
+    excludes:
+      - anything whose visible result is a screen, a layout or a style -> frontend
+      - deployment of the service, its container or its pipeline -> devops
+      - writing tests for the endpoint rather than the endpoint itself -> qa
+    examples:
+      - "Password reset tokens are not expiring after 24 hours"
+      - "Add pagination to the orders endpoint"
+      - "Deadlock when two workers update the same invoice row"
+      - "Migrate the user table to a composite primary key"
+      - "Webhook from the payment provider is processed twice"
+    generation:
+      focus: >
+        Capabilities the user depends on but never sees directly: what is
+        stored, calculated, validated, sent or enforced by the server.
+      story_shapes:
+        - data the system records, validates or calculates for the user
+        - an endpoint another part of the product or a partner system calls
+        - a rule about who may do what, or when something is allowed
+        - something that happens on a schedule or in the background
+        - an integration with an outside service (payments, email, maps, SMS)
+        - a correctness or speed defect in stored data or a server response
+      avoid: screens, buttons, colours, layout; pipelines, containers, servers; test suites
+    skill_texts:
+      - "python, django, rest api, postgresql, sqlalchemy, authentication, background jobs"
+      - "java, spring boot, jpa, hibernate, microservices, sql, message queues"
+      - "node.js, express, typescript, mongodb, api endpoints, sessions, caching"
+    aliases: [backend, server, api, database, sql, python, django, java, spring boot,
+              node.js, php, laravel, .net, go, postgresql, mysql, mongodb, redis,
+              authentication, microservices, graphql]
+
+  # --------------------------------------------------------------- frontend ---
+  frontend:
+    display_name: Frontend
+    description: >
+      Anything a user sees or interacts with: screens, components, layout,
+      styling, navigation, forms, client-side state, accessibility, and how the
+      product behaves in the browser or on a mobile device.
+    includes:
+      - screens, pages, components, templates, routing and navigation
+      - layout, styling, responsive behaviour, themes, dark mode
+      - forms, inputs, validation messages shown to the user, modals
+      - client-side state, loading and empty states, data fetching from the UI
+      - charts, tables, drag and drop, animations
+      - accessibility (keyboard navigation, screen readers, contrast)
+      - mobile app screens (iOS, Android, Flutter, React Native)
+      - page load and rendering speed as the user experiences it
+    excludes:
+      - the API the screen calls, or why it returns wrong data -> backend
+      - the hosting, CDN or build pipeline that ships the UI -> devops
+      - an automated browser test of the screen -> qa
+    examples:
+      - "Navigation bar overlaps the logo on screens under 400px"
+      - "Add a date picker to the task creation form"
+      - "Dashboard chart does not refresh after filtering"
+      - "Modal cannot be closed with the keyboard"
+      - "Dark mode colours are unreadable on the settings page"
+    generation:
+      focus: >
+        What the user looks at and touches: the screen, what it shows, what
+        happens when they interact with it.
+      story_shapes:
+        - a new screen, panel or component the user needs
+        - showing information in a clearer or different way
+        - a form, its inputs and the messages the user gets back
+        - navigation, filtering, sorting or searching from the interface
+        - behaviour on a small screen, or with a keyboard or screen reader
+        - a visual or interaction defect the user can see
+      avoid: databases, endpoints, server rules; deployment and hosting; test suites
+    skill_texts:
+      - "react, javascript, css, html, responsive layout, ui components, forms"
+      - "vue, typescript, tailwind, state management, routing, accessibility"
+      - "flutter, dart, mobile ui, navigation, animations, screen layout"
+    aliases: [frontend, ui, ux, web, react, vue, angular, javascript, typescript,
+              html, css, tailwind, bootstrap, mobile, flutter, react native,
+              android, ios, design, accessibility]
+
+  # --------------------------------------------------------------------- qa ---
+  qa:
+    display_name: QA and testing
+    description: >
+      Verifying that the software works: automated test suites, manual test
+      procedures, reproducing and triaging defects, test data and test
+      environments, and the quality gates that run on a change.
+    includes:
+      - unit, integration, end-to-end and regression test suites
+      - flaky, broken or slow tests, and test coverage
+      - test fixtures, mocks, factories, seed and test data
+      - reproducing a reported defect, writing reproduction steps, triage
+      - manual test plans, exploratory testing, release verification
+      - performance and load testing (measuring, not fixing)
+    excludes:
+      - fixing the defect a test found -> the area of the fix
+      - the CI runner, its agents or the pipeline itself -> devops
+      - building the feature the tests cover -> backend or frontend
+    examples:
+      - "Login end-to-end test fails intermittently on the second run"
+      - "Add integration tests for the invoice export"
+      - "Cannot reproduce the reported crash on version 2.3"
+      - "Test fixtures leave rows behind between test cases"
+      - "Write a manual test plan for the release checklist"
+    generation:
+      focus: >
+        Work whose deliverable is confidence that something works - the tests
+        themselves, the data they need, or the evidence a defect is real.
+      story_shapes:
+        - a test suite covering a feature or a known risky path
+        - a flaky, slow or broken test that must be made reliable
+        - test data, fixtures or a test account setup
+        - reproducing a reported defect and writing the steps down
+        - a manual test plan or a release verification checklist
+        - measuring behaviour under load or with many records
+      avoid: building the feature being tested; the CI machine itself; writing user docs
+    skill_texts:
+      - "unit testing, pytest, test automation, regression testing, coverage"
+      - "selenium, cypress, end to end tests, playwright, bug reproduction"
+      - "junit, integration testing, mocking, test data, quality assurance"
+    aliases: [qa, testing, test automation, unit tests, integration tests, e2e,
+              pytest, junit, selenium, cypress, playwright, jest, load testing,
+              regression, bug triage]
+
+  # ----------------------------------------------------------------- devops ---
+  devops:
+    display_name: DevOps and infrastructure
+    description: >
+      Running and shipping the software: build and release pipelines,
+      containers, cloud infrastructure, configuration, secrets, monitoring,
+      logging, alerting, backups, and the health of the environments.
+    includes:
+      - CI/CD pipelines, build scripts, release and versioning, packaging
+      - Docker, Kubernetes, container images and registries
+      - cloud resources, networking, DNS, certificates, load balancers
+      - environment configuration and secrets management
+      - monitoring, metrics, dashboards, logging, alerting, runbooks
+      - backups, restores, disaster recovery, scaling, capacity
+      - developer environment setup, dependency and version management
+    excludes:
+      - a slow database query inside the application -> backend
+      - a test that fails because of its own logic -> qa
+      - documentation of a feature for end users -> the feature's own area
+    examples:
+      - "Build fails on the release branch after the Node upgrade"
+      - "Add a staging environment with its own database"
+      - "Container image is 1.8GB and slow to pull"
+      - "Set up alerting when the queue depth exceeds 10k"
+      - "Rotate the API credentials stored in the pipeline"
+    generation:
+      focus: >
+        Everything between "the code is written" and "it runs reliably for
+        users" - plus knowing when it stops running.
+      story_shapes:
+        - an automated build, test or release pipeline step
+        - packaging and shipping the application to an environment
+        - a new or changed environment, and the configuration it needs
+        - monitoring, logging or alerting so a failure is noticed
+        - backups, recovery, scaling or capacity
+        - handling of credentials, certificates or access
+      avoid: features users ask for; screens; the content of test suites
+    skill_texts:
+      - "docker, kubernetes, ci/cd, github actions, deployment, release pipelines"
+      - "aws, terraform, infrastructure as code, networking, load balancing"
+      - "monitoring, prometheus, grafana, logging, alerting, backups, on-call"
+    aliases: [devops, ops, sre, infrastructure, deployment, ci/cd, pipeline,
+              docker, kubernetes, terraform, jenkins, github actions, aws, azure,
+              gcp, cloud, nginx, linux, monitoring, grafana, logging]
+
+# -----------------------------------------------------------------------------
+# Disambiguation for LABELLING the real corpus. Real issues sit between areas,
+# and an inconsistent labeller is worse than a cautious one. These go into the
+# prompt as worked examples.
+# -----------------------------------------------------------------------------
+tie_breakers:
+  - case: "A bug on a screen caused by the data the API returns"
+    answer: backend
+    reason: "The screen is where it is seen; the server is where it is fixed."
+  - case: "Add a test for a new endpoint"
+    answer: qa
+    reason: "The deliverable is the test, not the endpoint."
+  - case: "An endpoint is slow because of a missing database index"
+    answer: backend
+    reason: "Application and data work, even though it reads as performance."
+  - case: "The whole site is slow because the CDN is misconfigured"
+    answer: devops
+    reason: "The fix is in infrastructure, not in the application."
+  - case: "A test fails because the CI runner has the wrong language version"
+    answer: devops
+    reason: "The test is fine; the environment is broken."
+  - case: "A test fails because its own assertion is wrong"
+    answer: qa
+    reason: "The defect is inside the test suite."
+  - case: "Form validation message is wrong in the browser"
+    answer: frontend
+    reason: "Client-side validation is UI work."
+  - case: "The server accepts an invalid value the form rejected"
+    answer: backend
+    reason: "Server-side validation is business logic."
+  - case: "Upgrade the base image the service is built from"
+    answer: devops
+    reason: "Build and runtime environment."
+  - case: "Write user documentation for a reporting screen"
+    answer: unclear
+    reason: "Documentation is not one of the four areas; dropping it beats
+             forcing it into one."
+  # --- added in v2, from the errors found on the first 20 labelled rows -------
+  - case: "A change to a plugin or toolbar button of an in-product text editor,
+           map, grid or other interface component (for example a WYSIWYG editor
+           plugin)"
+    answer: frontend
+    reason: "An editor, a map and a grid are interface components. Their plugins
+             and buttons are interface work, however deep in the codebase they
+             live. (The first run labelled a WYSIWYG editor plugin backend.)"
+  - case: "The product under development is ITSELF a developer tool - an IDE, a
+           CI server, a coverage tool, a build plugin - and the issue is about
+           one of its own features"
+    answer: the area of the work inside that codebase
+    reason: "Judge the work being done, not what the product does for its users.
+             A navigation panel in a CI server is frontend; its git integration
+             is backend; its own release pipeline is devops."
+  - case: "A title of a few words with no concrete object, such as 'Response
+           block not working' or a phrase that does not parse"
+    answer: unclear
+    reason: "There is nothing to judge. Two such rows were labelled frontend on
+             the first run; both should have been dropped."
+
+# -----------------------------------------------------------------------------
+# Checked after generation (B2) and after labelling the test corpus.
+# A breach means fix the data BEFORE training, not after.
+# -----------------------------------------------------------------------------
+quality_gates:
+  # generated training data
+  min_rows_per_area: 200          # below this an area cannot be learned
+  max_duplicate_share: 0.15       # near-identical stories mean the prompt lacks variety
+  min_mean_title_words: 4         # guards against one-word, template-like titles
+  # labelled real corpus (the out-of-domain test set)
+  max_unclear_share: 0.25         # above this the areas do not fit that data
+  max_single_area_share: 0.70     # above this report macro-F1, not accuracy
+  manual_check_sample: 50         # rows to verify by hand in B3
+  min_manual_agreement: 0.80      # below this, regenerate or use a stronger model
+
+# -----------------------------------------------------------------------------
+# How the data is used, so results are read correctly.
+# -----------------------------------------------------------------------------
+source_notes:
+  training_data: >
+    Synthetic user stories generated per (area, domain) pair by an LLM
+    (generate_stories.py), kept in its own file and tagged 'synthetic', as the
+    project proposal allows. Chosen deliberately: PlanPilot's live input IS
+    LLM-written user stories produced by Agent 1, so this matches the
+    production distribution rather than approximating it.
+  test_data: >
+    data/raw/storypoints (Deep-SE corpus, 16 open-source projects) labelled by
+    label_stories.py. Used ONLY as a second, out-of-domain test set. Training on
+    it was rejected after a 20-row check: the corpus is IDEs, build tools, C++
+    infrastructure and scientific software, whose vocabulary and style are far
+    from PlanPilot's input.
+  why_two_test_sets: >
+    Held-out synthetic measures the model on its own distribution; the real
+    corpus measures whether it generalises beyond it. A model that wins on both
+    is a defensible result; one that wins only on synthetic has learned the
+    generator's phrasing, and that must be reported.
+  known_risk: >
+    Synthetic data inherits the generator's blind spots and its phrasing. The
+    anti_leakage rules above exist for this. The manual check in B3 and the
+    real-corpus test set are how it is detected rather than assumed away.
+
+changelog:
+  - version: 1
+    date: 2026-12-01
+    note: "First version. Four areas, three skill_texts each, for Track B / B1."
+  - version: 2
+    date: 2026-12-01
+    note: >
+      After the first 20 labelled rows: (1) switched training data to generated
+      user stories - the real corpus is off-domain - and added the `generation`
+      section, the per-area `generation` blocks and the `domains` list;
+      (2) strengthened the 'unclear' rule after two vague rows were labelled
+      frontend instead of dropped; (3) added three tie-breakers (UI component
+      plugins, dev-tool products, unparseable titles); (4) trimmed the aliases
+      from 151 to about 20 per area - they are a fallback, not a lookup table,
+      so completeness was never required.
