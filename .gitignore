@@ -13,6 +13,7 @@ vtest
 !/data/**/
 !/data/**/*.dvc
 !/data/.gitkeep
+!/data/processed/splits.json
 
 # Model artifacts
 *.pt

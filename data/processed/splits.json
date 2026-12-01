@@ -1,0 +1,86 @@
+{
+  "source": "data/processed/stories_synthetic.csv",
+  "label_set_id": "areas-v2",
+  "seed_requested": 42,
+  "seed_used": 42,
+  "split_by": "domain",
+  "domains": {
+    "train": [
+      "a blogging and newsletter publishing platform",
+      "a customer support ticketing system",
+      "a event ticketing and seat selection site",
+      "a fitness tracking app with workout plans",
+      "a hospital appointment and patient record system",
+      "a personal finance and budgeting app",
+      "a property rental marketplace",
+      "a ride hailing app for drivers and passengers",
+      "a school bus and route tracking system",
+      "a smart home device dashboard",
+      "a video streaming service with subscriptions",
+      "a warehouse stock and inventory system"
+    ],
+    "val": [
+      "a restaurant table booking service",
+      "a team chat and file sharing tool",
+      "a university course platform for students and teachers",
+      "an internal HR tool for leave and expenses"
+    ],
+    "test": [
+      "a food delivery service with live order tracking",
+      "a freelance marketplace matching clients and workers",
+      "a travel booking site for flights and hotels",
+      "an online store selling physical goods"
+    ]
+  },
+  "counts": {
+    "train": {
+      "backend": 125,
+      "frontend": 131,
+      "qa": 138,
+      "devops": 137
+    },
+    "val": {
+      "backend": 58,
+      "frontend": 52,
+      "qa": 45,
+      "devops": 41
+    },
+    "test": {
+      "backend": 47,
+      "frontend": 47,
+      "qa": 46,
+      "devops": 43
+    }
+  },
+  "rows": {
+    "train": 531,
+    "val": 196,
+    "test": 183
+  },
+  "folds_by_domain": {
+    "an online store selling physical goods": 0,
+    "a freelance marketplace matching clients and workers": 1,
+    "a travel booking site for flights and hotels": 2,
+    "a food delivery service with live order tracking": 3,
+    "a restaurant table booking service": 4,
+    "a team chat and file sharing tool": 0,
+    "a university course platform for students and teachers": 1,
+    "an internal HR tool for leave and expenses": 2,
+    "a hospital appointment and patient record system": 3,
+    "a smart home device dashboard": 4,
+    "a warehouse stock and inventory system": 0,
+    "a ride hailing app for drivers and passengers": 1,
+    "a customer support ticketing system": 2,
+    "a school bus and route tracking system": 3,
+    "a event ticketing and seat selection site": 4,
+    "a video streaming service with subscriptions": 0,
+    "a personal finance and budgeting app": 1,
+    "a property rental marketplace": 2,
+    "a blogging and newsletter publishing platform": 3,
+    "a fitness tracking app with workout plans": 4
+  },
+  "dropped": {
+    "within_area_duplicate": 0
+  },
+  "conflicts": []
+}
